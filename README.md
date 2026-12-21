@@ -72,3 +72,15 @@ The mod JAR is generated in `build/libs/`. GitHub Actions also builds the JAR on
 ## Safety and server compatibility
 
 Use the companion only in single-player/LAN worlds or servers where automated clients are explicitly allowed. L1-AI uses a separate valid Minecraft login and does not bypass Microsoft authentication, server access controls, or anti-cheat systems. Never share the generated controller token publicly.
+
+
+## Desktop AI assistant (internet chat + mod monitor)
+
+A separate GUI application is available in `desktop-ai/`. It provides a Polish AI chat with live web search and checks every few seconds whether the local L1-AI mod API is responding.
+
+1. Start Minecraft, open the mod panel with Right Shift, and click **Uruchom API**.
+2. Start `desktop-ai/start_windows.bat` on Windows (or run `python desktop-ai/l1_ai_desktop.py`).
+3. Paste the mod access token and your own OpenAI API key into the desktop app, then save settings.
+4. Chat with L1-AI in the desktop window. The status indicator reports whether the mod is online.
+
+The desktop app requires an OpenAI API key and internet access. API use may incur charges. Keys and the mod token are stored locally in the user's home folder, not in this repository. See [desktop-ai/README.md](desktop-ai/README.md) for details.
