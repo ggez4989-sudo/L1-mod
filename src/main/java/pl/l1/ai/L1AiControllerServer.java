@@ -21,8 +21,9 @@ public final class L1AiControllerServer {
         if (server != null) return true;
         try {
             int port = L1AiConfig.get().controllerPort;
-            server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 0);
-            server.createContext("/status", exchange -> {
+            HttpServer candidate = HttpServer.create(
+                    new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 0);
+            candidate.createContext("/status", exchange -> {
                 if (!authorized(exchange)) return;
                 if (!"GET".equals(exchange.getRequestMethod())) {
                     reply(exchange, 405, "{\"error\":\"Use GET\"}");
@@ -32,21 +33,22 @@ public final class L1AiControllerServer {
                 result.addProperty("name", L1AiConfig.get().companionName);
                 result.addProperty("status", L1AiState.getStatus().name());
                 result.addProperty("detail", L1AiState.getDetail());
-                result.addProperty("in_game", net.minecraft.client.MinecraftClient.getInstance().player != null);
+                result.addProperty("in_game", L1AiState.isInGame());
                 result.addProperty("queued_tasks", L1AiTaskEngine.queuedTasks());
                 result.addProperty("moving", L1AiTaskEngine.isMoving());
+                result.addProperty("last_controller_contact", L1AiState.getLastControllerContact());
                 reply(exchange, 200, result.toString());
             });
-            server.createContext("/heartbeat", exchange -> {
+            candidate.createContext("/heartbeat", exchange -> {
                 if (!authorized(exchange)) return;
                 if (!"POST".equals(exchange.getRequestMethod())) {
                     reply(exchange, 405, "{\"error\":\"Use POST\"}");
                     return;
                 }
-                L1AiState.setStatus(L1AiState.Status.CONNECTED, "Controller connected");
+                L1AiState.controllerHeartbeat();
                 reply(exchange, 200, "{\"ok\":true}");
             });
-            server.createContext("/task", exchange -> {
+            candidate.createContext("/task", exchange -> {
                 if (!authorized(exchange)) return;
                 if (!"POST".equals(exchange.getRequestMethod())) {
                     reply(exchange, 405, "{\"error\":\"Use POST\"}");
@@ -58,18 +60,20 @@ public final class L1AiControllerServer {
                         reply(exchange, 413, "{\"error\":\"Payload too large\"}");
                         return;
                     }
-                    JsonObject task = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+                    JsonObject task = JsonParser.parseString(
+                            new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
                     if (!L1AiTaskEngine.enqueue(task)) {
-                        reply(exchange, 400, "{\"error\":\"Unsupported action. Use say, move, look or stop.\"}");
+                        reply(exchange, 400, "{\"error\":\"Invalid or unsupported task\"}");
                         return;
                     }
-                    L1AiState.setStatus(L1AiState.Status.CONNECTED, "Task received");
-                    reply(exchange, 202, "{\"accepted\":true}");
+                    L1AiState.controllerHeartbeat();
+                    reply(exchange, 202, "{\"accepted\":true,\"queued\":" +
+                            L1AiTaskEngine.queuedTasks() + "}");
                 } catch (RuntimeException exception) {
                     reply(exchange, 400, "{\"error\":\"Invalid JSON task\"}");
                 }
             });
-            server.createContext("/stop", exchange -> {
+            candidate.createContext("/stop", exchange -> {
                 if (!authorized(exchange)) return;
                 if (!"POST".equals(exchange.getRequestMethod())) {
                     reply(exchange, 405, "{\"error\":\"Use POST\"}");
@@ -79,12 +83,13 @@ public final class L1AiControllerServer {
                 L1AiState.setStatus(L1AiState.Status.WAITING_FOR_CONTROLLER, "Tasks stopped");
                 reply(exchange, 200, "{\"stopped\":true}");
             });
-            server.setExecutor(Executors.newSingleThreadExecutor(r -> {
+            candidate.setExecutor(Executors.newSingleThreadExecutor(r -> {
                 Thread thread = new Thread(r, "L1-AI-Controller");
                 thread.setDaemon(true);
                 return thread;
             }));
-            server.start();
+            candidate.start();
+            server = candidate;
             L1AiState.setStatus(L1AiState.Status.WAITING_FOR_CONTROLLER,
                     "API listening on 127.0.0.1:" + port);
             L1AiClient.LOGGER.info("L1-AI local controller API listening on 127.0.0.1:{}", port);
@@ -123,6 +128,7 @@ public final class L1AiControllerServer {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
         exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         exchange.sendResponseHeaders(status, bytes.length);
         try (var output = exchange.getResponseBody()) {
             output.write(bytes);
