@@ -17,7 +17,7 @@ L1-AI is a Fabric client mod for a Minecraft companion that is intended to run i
 - Authenticated local HTTP API bound to loopback only (`127.0.0.1`).
 - Random access token generated locally and stored in the config.
 - Task queue processed on the Minecraft client tick.
-- Supported tasks: send an in-game chat message, move forward for a bounded number of ticks, and stop queued movement/tasks.
+- Supported tasks: send chat, move forward/back/left/right, jump for a bounded number of ticks, adjust camera yaw/pitch, and stop queued movement/tasks.
 - Python CLI controller in `controller/l1_controller.py`.
 - GitHub Actions build for Java 21.
 
@@ -37,7 +37,7 @@ L1-AI is a Fabric client mod for a Minecraft companion that is intended to run i
 
    - `/status`
    - `/say Hello`
-   - `/forward 20` (1–100 ticks)
+   - `/move forward 20` (also `back`, `left`, `right`, `jump`; 1–100 ticks)\n   - `/look 90 0` (yaw and pitch)
    - `/stop`
    - `/quit`
 
@@ -45,7 +45,7 @@ The API accepts authenticated requests:
 
 - `GET /status`
 - `POST /heartbeat`
-- `POST /task` with JSON such as `{"action":"say","message":"Hello"}` or `{"action":"forward","ticks":20}`
+- `POST /task` with JSON such as `{"action":"say","message":"Hello"}`, `{"action":"move","direction":"forward","ticks":20}`, or `{"action":"look","yaw":90,"pitch":0}`
 - `POST /stop`
 
 All requests require `Authorization: Bearer YOUR_TOKEN`. The API listens only on the local computer; it is not exposed to the LAN or internet.
