@@ -17,7 +17,7 @@ L1-AI is a Fabric client mod for a Minecraft companion that is intended to run i
 - Authenticated local HTTP API bound to loopback only (`127.0.0.1`).
 - Random access token generated locally and stored in the config.
 - Task queue processed on the Minecraft client tick.
-- Supported tasks: send chat, move forward/back/left/right, jump for a bounded number of ticks, adjust camera yaw/pitch, and stop queued movement/tasks.
+- Supported tasks: send chat, execute a validated Minecraft command, move forward/back/left/right, jump for a bounded number of ticks, adjust camera yaw/pitch, and stop queued movement/tasks.
 - Python CLI controller in `controller/l1_controller.py`.
 - GitHub Actions build for Java 21.
 
@@ -46,7 +46,7 @@ The API accepts authenticated requests:
 
 - `GET /status`
 - `POST /heartbeat`
-- `POST /task` with JSON such as `{"action":"say","message":"Hello"}`, `{"action":"move","direction":"forward","ticks":20}`, or `{"action":"look","yaw":90,"pitch":0}`
+- `POST /task` with JSON such as `{"action":"say","message":"Hello"}`, `{"action":"command","command":"server survival"}`, `{"action":"move","direction":"forward","ticks":20}`, or `{"action":"look","yaw":90,"pitch":0}`
 - `POST /stop`
 
 All requests require `Authorization: Bearer YOUR_TOKEN`. The API listens only on the local computer; it is not exposed to the LAN or internet.
@@ -82,7 +82,7 @@ A separate GUI application is available in `desktop-ai/`. It provides a Polish A
 1. Start Minecraft, open the mod panel with Right Shift, and click **Uruchom API**.
 2. Optional voice setup: run `python -m pip install -r desktop-ai/requirements-voice.txt`.
 3. Start `desktop-ai/start_windows.bat` on Windows (or run `python desktop-ai/l1_ai_desktop.py`).
-3. Paste the mod access token and your own OpenAI API key into the desktop app, then save settings.
-4. Chat with L1-AI in the desktop window. The status indicator reports whether the mod is online.
+4. Paste the mod access token and your own OpenAI API key into the desktop app, then save settings.
+5. Chat with L1-AI in the desktop window. Voice mode records only after clicking **VOICE**; recognized Minecraft commands are shown for confirmation before sending. The status indicator reports whether the mod is online.
 
 The desktop app requires an OpenAI API key and internet access. API use may incur charges. Keys and the mod token are stored locally in the user's home folder, not in this repository. See [desktop-ai/README.md](desktop-ai/README.md) for details.
