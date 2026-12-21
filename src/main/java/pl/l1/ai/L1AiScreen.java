@@ -13,7 +13,7 @@ public final class L1AiScreen extends Screen {
     private boolean revealToken;
 
     private static final int PANEL_WIDTH = 360;
-    private static final int PANEL_HEIGHT = 286;
+    private static final int PANEL_HEIGHT = 310;
     private static final int CYAN = 0xFF35C9FF;
     private static final int WHITE = 0xFFF2F7FF;
 
@@ -139,10 +139,13 @@ public final class L1AiScreen extends Screen {
                 Text.literal("http://127.0.0.1:" + L1AiConfig.get().controllerPort),
                 left + 132, top + 251, withAlpha(0x67DFFF, entrance));
 
-        // Never render the API bearer token in the GUI.
+        // The token is hidden by default and shown only after an explicit click.
+        String tokenLabel = revealToken
+                ? "Token: " + L1AiConfig.get().controllerToken
+                : "Token API: ukryty  •  kliknij „Pokaż / ukryj token API”";
         context.drawTextWithShadow(textRenderer,
-                Text.literal("Token API: ukryty  •  zapisany lokalnie w konfiguracji"),
-                left + 20, top + 248, withAlpha(0xFFD580, entrance));
+                Text.literal(tokenLabel),
+                left + 20, top + 270, withAlpha(0xFFD580, entrance));
 
         super.render(context, mouseX, mouseY, delta);
     }
