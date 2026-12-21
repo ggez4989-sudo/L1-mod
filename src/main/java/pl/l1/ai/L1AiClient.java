@@ -12,29 +12,20 @@ import org.slf4j.LoggerFactory;
 public final class L1AiClient implements ClientModInitializer {
     public static final String MOD_ID = "l1ai";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-
     private static KeyBinding openPanelKey;
 
     @Override
     public void onInitializeClient() {
+        L1AiConfig.load();
         openPanelKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.l1ai.open_panel",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
-                KeyBinding.Category.MISC
-        ));
+                "key.l1ai.open_panel", InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.MISC_CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openPanelKey.wasPressed()) {
-                if (client.player != null) {
-                    client.player.sendMessage(
-                            net.minecraft.text.Text.literal("§b[L1-AI] §fPanel interface is coming soon."),
-                            false
-                    );
-                }
+                if (client.currentScreen == null) client.setScreen(new L1AiScreen());
             }
         });
-
-        LOGGER.info("L1-AI client initialized.");
+        LOGGER.info("L1-AI initialized.");
     }
 }
