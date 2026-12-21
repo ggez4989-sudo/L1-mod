@@ -9,15 +9,23 @@ import net.minecraft.text.Text;
 public final class L1AiScreen extends Screen {
     private TextFieldWidget nameField;
     private long openedAt;
-    private float pulse;
+    private float animationTime;
 
-    public L1AiScreen() { super(Text.literal("L1-AI - Centrum sterowania")); }
+    private static final int PANEL_WIDTH = 360;
+    private static final int PANEL_HEIGHT = 260;
+    private static final int CYAN = 0xFF35C9FF;
+    private static final int WHITE = 0xFFF2F7FF;
+
+    public L1AiScreen() {
+        super(Text.literal("L1-AI - Centrum sterowania"));
+    }
 
     @Override
     protected void init() {
         openedAt = System.currentTimeMillis();
-        int left = (width - 360) / 2;
-        int top = Math.max(12, (height - 260) / 2);
+        int left = (width - PANEL_WIDTH) / 2;
+        int top = Math.max(12, (height - PANEL_HEIGHT) / 2);
+
         nameField = new TextFieldWidget(textRenderer, left + 20, top + 76, 320, 22,
                 Text.literal("Nazwa kompana"));
         nameField.setMaxLength(24);
@@ -48,73 +56,94 @@ public final class L1AiScreen extends Screen {
         return 1.0F - inverse * inverse * inverse;
     }
 
+    private int withAlpha(int color, float alpha) {
+        int a = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
+        return (a << 24) | (color & 0x00FFFFFF);
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
 
-        float elapsed = (System.currentTimeMillis() - openedAt) / 420.0F;
+        animationTime += Math.max(0.0F, delta) / 20.0F;
+        float elapsed = (System.currentTimeMillis() - openedAt) / 520.0F;
         float entrance = easeOutCubic(Math.max(0.0F, Math.min(1.0F, elapsed)));
-        pulse += delta * 0.045F;
-        float glow = 0.5F + 0.5F * (float) Math.sin(pulse);
+        float pulse = 0.5F + 0.5F * (float) Math.sin(animationTime * 3.2F);
+        float slowPulse = 0.5F + 0.5F * (float) Math.sin(animationTime * 1.35F);
 
-        int panelWidth = 360;
-        int panelHeight = 260;
-        int left = (width - panelWidth) / 2;
-        int top = Math.max(12, (height - panelHeight) / 2);
-        int alpha = Math.round(entrance * 255.0F);
+        int left = (width - PANEL_WIDTH) / 2;
+        int top = Math.max(12, (height - PANEL_HEIGHT) / 2);
 
-        // Subtle animated ambient light behind the panel.
-        int glowAlpha = Math.round((18.0F + glow * 20.0F) * entrance);
-        context.fill(left - 5, top - 5, left + panelWidth + 5, top + panelHeight + 5,
-                (glowAlpha << 24) | 0x0035C9FF);
+        // Soft ambient frame and layered panel.
+        context.fill(left - 4, top - 4, left + PANEL_WIDTH + 4, top + PANEL_HEIGHT + 4,
+                withAlpha(0x173A72, entrance * (0.45F + pulse * 0.18F)));
+        context.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT,
+                withAlpha(0x101426, entrance));
+        context.fill(left, top, left + PANEL_WIDTH, top + 2, withAlpha(CYAN, entrance));
+        context.fill(left, top + 2, left + PANEL_WIDTH, top + 3,
+                withAlpha(0x67DFFF, entrance * (0.35F + pulse * 0.65F)));
 
-        context.fill(left, top, left + panelWidth, top + panelHeight,
-                (alpha << 24) | 0x00101426);
-        context.fill(left, top, left + panelWidth, top + 3,
-                (alpha << 24) | 0x0035C9FF);
-        context.fill(left, top + 3, left + panelWidth, top + 4,
-                (Math.round(glow * alpha) << 24) | 0x0067DFFF);
+        // Animated light sweep along the top edge.
+        int sweepWidth = 54;
+        int sweepRange = PANEL_WIDTH + sweepWidth;
+        int sweepX = left - sweepWidth
+                + (int) ((animationTime * 115.0F) % sweepRange);
+        context.fill(sweepX, top, sweepX + sweepWidth, top + 2,
+                withAlpha(0xFFFFFF, entrance * 0.78F));
 
-        // Moving accent segments give the header a restrained loading-light effect.
-        int segmentWidth = 46;
-        int travel = panelWidth + segmentWidth;
-        int segmentX = left - segmentWidth + (int) ((System.currentTimeMillis() / 12L) % travel);
-        context.fill(segmentX, top, segmentX + segmentWidth, top + 3,
-                (alpha << 24) | 0x00FFFFFF);
+        // Subtle animated scan line inside the panel.
+        int scanY = top + 30 + (int) ((animationTime * 24.0F) % 205.0F);
+        context.fill(left + 1, scanY, left + PANEL_WIDTH - 1, scanY + 1,
+                withAlpha(0x35C9FF, entrance * 0.10F));
 
         int textAlpha = Math.round(entrance * 255.0F);
         context.drawCenteredTextWithShadow(textRenderer,
                 Text.literal("L1-AI  /  CENTRUM STEROWANIA"),
-                width / 2, top + 18, (textAlpha << 24) | 0x0067DFFF);
+                width / 2, top + 18, withAlpha(0x67DFFF, entrance));
 
         context.drawTextWithShadow(textRenderer, Text.literal("Nazwa kompana"),
-                left + 20, top + 60, (textAlpha << 24) | 0x00FFFFFF);
+                left + 20, top + 60, withAlpha(WHITE, entrance));
 
         boolean running = L1AiControllerServer.isRunning();
         int statusColor = running ? 0xFF70E6A1 : 0xFFFF9A9A;
         int dotColor = running ? 0xFF70E6A1 : 0xFFFF7777;
-        int dotSize = running ? 5 + Math.round(glow * 2.0F) : 5;
-        context.fill(left + 20, top + 179, left + 20 + dotSize, top + 179 + dotSize, dotColor);
+        int dotSize = running ? 5 + Math.round(pulse * 2.0F) : 5;
+        context.fill(left + 20, top + 179, left + 20 + dotSize, top + 179 + dotSize,
+                withAlpha(dotColor, entrance));
         context.drawTextWithShadow(textRenderer,
                 Text.literal("API: " + (running ? "DZIAŁA" : "WYŁĄCZONE")),
-                left + 34, top + 177, statusColor);
+                left + 34, top + 177, withAlpha(statusColor, entrance));
+
+        // Animated status meter.
+        int meterLeft = left + 20;
+        int meterTop = top + 190;
+        context.fill(meterLeft, meterTop, meterLeft + 320, meterTop + 2,
+                withAlpha(0x34415D, entrance));
+        int meterWidth = running ? 320 : Math.round(70.0F + slowPulse * 38.0F);
+        context.fill(meterLeft, meterTop, meterLeft + meterWidth, meterTop + 2,
+                withAlpha(running ? 0x70E6A1 : 0x66809F, entrance));
+
         context.drawTextWithShadow(textRenderer, Text.literal("Status: " + L1AiState.getStatus()),
-                left + 20, top + 195, (textAlpha << 24) | 0x00B8C7E8);
+                left + 20, top + 199, withAlpha(0xB8C7E8, entrance));
         context.drawTextWithShadow(textRenderer, Text.literal(L1AiState.getDetail()),
-                left + 20, top + 210, (textAlpha << 24) | 0x008F9BB8);
+                left + 20, top + 214, withAlpha(0x8F9BB8, entrance));
 
         context.drawTextWithShadow(textRenderer, Text.literal("Adres kontrolera"),
-                left + 20, top + 232, (textAlpha << 24) | 0x00FFFFFF);
+                left + 20, top + 232, withAlpha(WHITE, entrance));
         context.drawTextWithShadow(textRenderer,
                 Text.literal("http://127.0.0.1:" + L1AiConfig.get().controllerPort),
-                left + 132, top + 232, (textAlpha << 24) | 0x0067DFFF);
+                left + 132, top + 232, withAlpha(0x67DFFF, entrance));
+
+        // Never render the API bearer token in the GUI.
         context.drawTextWithShadow(textRenderer,
-                Text.literal("Token dostępu: " + L1AiConfig.get().controllerToken),
-                left + 20, top + 248, (textAlpha << 24) | 0x00FFD580);
+                Text.literal("Token API: ukryty  •  zapisany lokalnie w konfiguracji"),
+                left + 20, top + 248, withAlpha(0xFFD580, entrance));
 
         super.render(context, mouseX, mouseY, delta);
     }
 
     @Override
-    public boolean shouldPause() { return false; }
+    public boolean shouldPause() {
+        return false;
+    }
 }
