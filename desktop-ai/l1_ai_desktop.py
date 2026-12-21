@@ -208,12 +208,12 @@ class L1Desktop(tk.Tk):
         summary = "\n".join("/" + command for command in commands)
         prompt = "L1-AI ma wykonać w swojej grze:\n\n" + summary + "\n\nWykonać?"
         if messagebox.askyesno("Potwierdź komendy Minecraft", prompt):
-            threading.Thread(target=self._send_voice_commands, args=(commands,), daemon=True).start()
-
-    def _send_voice_commands(self, commands):
-        try:
             token = self.token.get().strip()
             base = self.base_url.get().strip().rstrip("/")
+            threading.Thread(target=self._send_voice_commands, args=(commands, token, base), daemon=True).start()
+
+    def _send_voice_commands(self, commands, token, base):
+        try:
             if not token:
                 raise RuntimeError("Brak tokenu z panelu moda.")
             for command in commands:
