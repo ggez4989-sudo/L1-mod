@@ -4,6 +4,7 @@ Uses only Python's standard library. API keys stay in the local user config.
 """
 import json
 import os
+import re
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -184,11 +185,44 @@ class L1Desktop(tk.Tk):
             self.after(0, lambda value=message: self._voice_failed(value))
 
     def _voice_ready(self, transcript):
-        self.voice_button.configure(state="normal", text="VOICE")
+        self.voice_button.configure(state="normal", text="🎙 Rozmawiaj")
         self._append("TY (VOICE)", transcript, "user")
+        self._offer_voice_actions(transcript)
         self.prompt.set(transcript)
         self.voice_reply = True
         self.send_message()
+
+    def _offer_voice_actions(self, transcript):
+        commands = []
+        server_match = re.search(r"\b(?:wejdź|wejdz|połącz się|polacz sie) na serwer ([a-zA-Z0-9_.-]{1,64})", transcript, re.IGNORECASE)
+        if server_match:
+            commands.append("server " + server_match.group(1))
+        command_match = re.search(r"\bwpisz\s+(?:komendę\s+)?(/[^\r\n]+)", transcript, re.IGNORECASE)
+        if command_match:
+            spoken = command_match.group(1).strip()
+            spoken = re.split(r"\s+i\s+powiedz", spoken, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+            if spoken and len(spoken) <= 256:
+                commands.append(spoken.lstrip("/"))
+        if not commands:
+            return
+        summary = "\n".join("/" + command for command in commands)
+        prompt = "L1-AI ma wykonać w swojej grze:\n\n" + summary + "\n\nWykonać?"
+        if messagebox.askyesno("Potwierdź komendy Minecraft", prompt):
+            threading.Thread(target=self._send_voice_commands, args=(commands,), daemon=True).start()
+
+    def _send_voice_commands(self, commands):
+        try:
+            token = self.token.get().strip()
+            base = self.base_url.get().strip().rstrip("/")
+            if not token:
+                raise RuntimeError("Brak tokenu z panelu moda.")
+            for command in commands:
+                http_json(base + "/task", token=token,
+                          payload={"action": "command", "command": command}, timeout=5)
+                self.after(0, lambda item=command: self._append("MINECRAFT", "Wysłano: /" + item, "meta"))
+        except Exception as exc:
+            message = str(exc)
+            self.after(0, lambda value=message: self._append("MINECRAFT", "Błąd: " + value, "error"))
 
     def _voice_failed(self, error):
         self.voice_button.configure(state="normal", text="VOICE")
