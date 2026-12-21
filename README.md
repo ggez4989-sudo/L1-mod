@@ -1,6 +1,6 @@
 # L1-AI
 
-**L1-AI is designed to be a second Minecraft player running in its own game client.** It will have its own session, window, controls and saved memory; it will not take over the user's main character.
+L1-AI is a Fabric client mod for a Minecraft companion that is intended to run in a **separate Minecraft game window as a second player**. It does not take control of the user's main character.
 
 ## Target platform
 
@@ -9,24 +9,57 @@
 - Java 21
 - A separate, valid Minecraft account/session for the companion client
 
-## Current prototype (0.1.0)
+## Implemented in prototype 0.2.0
 
-- Fabric client entrypoint
-- Right Shift opens the L1-AI control panel
-- L1-themed control panel with companion-name setting
-- JSON configuration saved to config/l1-ai.json
-- Initial status model and GitHub Actions build workflow
+- Right Shift opens the L1-AI control center.
+- L1-themed in-game panel with companion name and controller status.
+- JSON settings in `config/l1-ai.json`.
+- Authenticated local HTTP API bound to loopback only (`127.0.0.1`).
+- Random access token generated locally and stored in the config.
+- Task queue processed on the Minecraft client tick.
+- Supported tasks: send an in-game chat message, move forward for a bounded number of ticks, and stop queued movement/tasks.
+- Python CLI controller in `controller/l1_controller.py`.
+- GitHub Actions build for Java 21.
 
-**Important:** the current buttons are prototype UI/state only. The separate-client launcher, controller network connection, AI provider, autonomous gameplay and persistent world memory are not implemented yet. The panel does not currently log a second player into a server.
+## Setup
 
-## Architecture plan
+1. Install Fabric for Minecraft 1.21.4 and put the built `l1-ai` JAR in the instance's `mods` folder.
+2. Start the game, enter a single-player/LAN world or a server where companion clients are explicitly allowed.
+3. Press **Right Shift** and click **Start API**.
+4. The panel displays the local API address and a private access token.
+5. Run the controller on the same computer:
 
-- mod/ — in-game client integration, status and controls
-- controller/ — separate process that owns the companion game session
-- ai/ — planning, dialogue and decision making
-- connection/ — authenticated local communication between the mod and controller
-- memory/ — saved tasks, notes and known locations
-- gui/ — L1 control interface
+   ```bash
+   python controller/l1_controller.py
+   ```
+
+6. Paste the token into the controller. Available CLI commands:
+
+   - `/status`
+   - `/say Hello`
+   - `/forward 20` (1–100 ticks)
+   - `/stop`
+   - `/quit`
+
+The API accepts authenticated requests:
+
+- `GET /status`
+- `POST /heartbeat`
+- `POST /task` with JSON such as `{"action":"say","message":"Hello"}` or `{"action":"forward","ticks":20}`
+- `POST /stop`
+
+All requests require `Authorization: Bearer YOUR_TOKEN`. The API listens only on the local computer; it is not exposed to the LAN or internet.
+
+## What is not implemented yet
+
+This is an early working control prototype, **not a finished autonomous AI companion**. It does not yet:
+- launch a second Minecraft process or authenticate a second account;
+- make the companion join a world/server automatically;
+- understand natural-language goals or connect to an AI model;
+- navigate, mine, fight, gather resources, craft, build, or explore autonomously;
+- keep long-term world/task memory or follow the player intelligently.
+
+The second game instance must currently be launched and logged in separately. The Python CLI is a basic manual controller, not an AI brain. These limits are stated explicitly rather than presenting placeholder features as complete.
 
 ## Build
 
@@ -34,8 +67,8 @@ Use JDK 21 and Gradle 8.12:
 
     gradle build
 
-The mod JAR is generated in build/libs/.
+The mod JAR is generated in `build/libs/`. GitHub Actions also builds the JAR on every push and uploads it as an artifact.
 
 ## Safety and server compatibility
 
-Use the companion only in single-player/LAN worlds or servers where automated clients are explicitly allowed. L1-AI will use a separate valid Minecraft login and will not bypass Microsoft authentication, server access controls or anti-cheat systems.
+Use the companion only in single-player/LAN worlds or servers where automated clients are explicitly allowed. L1-AI uses a separate valid Minecraft login and does not bypass Microsoft authentication, server access controls, or anti-cheat systems. Never share the generated controller token publicly.
