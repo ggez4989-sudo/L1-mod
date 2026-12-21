@@ -66,7 +66,7 @@ class L1Desktop(tk.Tk):
         self.config_data = load_config()
         self.history = []
         self.busy = False
-        self.voice_reply = False
+        self.voice_active = False
         self._build()
         self.after(500, self.check_status)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -165,32 +165,75 @@ class L1Desktop(tk.Tk):
 
 
     def start_voice_turn(self):
+        if self.voice_active:
+            self.voice_active = False
+            self.voice_button.configure(text="Zatrzymywanie…")
+            self._append("INFO", "Kończę tryb voice po bieżącej wypowiedzi.", "meta")
+            return
         if self.busy:
             return
-        key = self.api_key.get().strip()
-        if not key:
+        if not self.api_key.get().strip():
             messagebox.showwarning("Brak klucza API", "Najpierw wpisz klucz API OpenAI.")
             return
-        self.voice_button.configure(state="disabled", text="Słucham…")
-        self._append("INFO", "Nagrywanie przez 6 sekund. Powiedz swoją wiadomość.", "meta")
-        threading.Thread(target=self._voice_worker, args=(key,), daemon=True).start()
+        self.voice_active = True
+        self.voice_button.configure(text="Zatrzymaj voice", state="normal")
+        self._append("VOICE", "Tryb rozmowy włączony. Mów normalnie; po 3 sekundach ciszy L1-AI odpowie.", "meta")
+        threading.Thread(target=self._voice_conversation_worker, daemon=True).start()
 
-    def _voice_worker(self, api_key):
+    def _voice_conversation_worker(self):
         try:
-            from voice_io import record_and_transcribe
-            transcript = record_and_transcribe(api_key, seconds=6)
-            self.after(0, lambda value=transcript: self._voice_ready(value))
+            from voice_io import listen_once, speak_text
+            while self.voice_active:
+                transcript = listen_once()
+                if not self.voice_active:
+                    break
+                if not transcript:
+                    continue
+                self.after(0, lambda value=transcript: self._append("TY (VOICE)", value, "user"))
+                self.after(0, lambda value=transcript: self._offer_voice_actions(value))
+                answer = self._get_ai_answer(transcript, self.api_key.get().strip())
+                self.after(0, lambda value=answer: self._append("L1-AI", value))
+                if self.voice_active:
+                    speak_text(answer)
+            self.after(0, lambda: self._append("VOICE", "Tryb rozmowy wyłączony.", "meta"))
         except Exception as exc:
             message = str(exc)
-            self.after(0, lambda value=message: self._voice_failed(value))
+            self.after(0, lambda value=message: self._append("VOICE", "Błąd: " + value, "error"))
+        finally:
+            self.voice_active = False
+            self.after(0, lambda: self.voice_button.configure(text="VOICE", state="normal"))
 
-    def _voice_ready(self, transcript):
-        self.voice_button.configure(state="normal", text="🎙 Rozmawiaj")
-        self._append("TY (VOICE)", transcript, "user")
-        self._offer_voice_actions(transcript)
-        self.prompt.set(transcript)
-        self.voice_reply = True
-        self.send_message()
+    def _get_ai_answer(self, user_text, api_key):
+        self.history.append({"role": "user", "content": user_text})
+        payload = {
+            "model": DEFAULT_MODEL,
+            "instructions": SYSTEM_PROMPT,
+            "tools": [{"type": "web_search"}],
+            "input": self.history[-20:],
+            "store": False,
+        }
+        result = http_json("https://api.openai.com/v1/responses",
+                           token=api_key, payload=payload, timeout=90)
+        answer_parts = []
+        citations = []
+        for item in result.get("output", []):
+            if item.get("type") == "message":
+                for part in item.get("content", []):
+                    if part.get("type") in ("output_text", "text") and part.get("text"):
+                        answer_parts.append(part["text"])
+                    for annotation in part.get("annotations", []):
+                        if annotation.get("type") == "url_citation":
+                            url = annotation.get("url")
+                            title = annotation.get("title") or url
+                            if url and url not in [entry[1] for entry in citations]:
+                                citations.append((title, url))
+        answer = "\n".join(answer_parts).strip() or "Nie otrzymałem tekstowej odpowiedzi."
+        if citations:
+            answer += "\n\nŹródła:\n" + "\n".join(
+                f"- {title}: {url}" for title, url in citations[:8]
+            )
+        self.history.append({"role": "assistant", "content": answer})
+        return answer
 
     def _offer_voice_actions(self, transcript):
         commands = []
@@ -230,6 +273,8 @@ class L1Desktop(tk.Tk):
 
     def send_message(self):
         text = self.prompt.get().strip()
+        if self.voice_active:
+            return
         if not text or self.busy:
             return
         key = self.api_key.get().strip()
@@ -282,26 +327,10 @@ class L1Desktop(tk.Tk):
 
     def _finish_answer(self, answer):
         self._append("L1-AI", answer)
-        should_speak = self.voice_reply
-        self.voice_reply = False
         self._finish()
-        if should_speak:
-            api_key = self.api_key.get().strip()
-            self.voice_button.configure(state="disabled", text="Mówię…")
-            threading.Thread(target=self._speak_worker, args=(answer, api_key), daemon=True).start()
-
-    def _speak_worker(self, answer, api_key):
-        try:
-            from voice_io import speak_text
-            speak_text(answer, api_key)
-            self.after(0, lambda: self.voice_button.configure(state="normal", text="VOICE"))
-        except Exception as exc:
-            message = str(exc)
-            self.after(0, lambda value=message: self._voice_failed(value))
 
     def _finish_error(self, error):
         self._append("BŁĄD", error, "error")
-        self.voice_reply = False
         self.voice_button.configure(state="normal", text="VOICE")
         self._finish()
 
