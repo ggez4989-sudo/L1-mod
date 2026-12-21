@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Small local CLI for the L1-AI Fabric mod controller API.
-
-The script never handles Minecraft credentials. Start the mod API in-game,
-then paste the local access token shown in the L1-AI control panel.
-"""
+"""Local command-line controller for the L1-AI Fabric mod."""
 import json
 import urllib.error
 import urllib.request
@@ -14,22 +10,14 @@ BASE = "http://127.0.0.1:38761"
 def request(path, token, method="GET", payload=None):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
-        BASE + path,
-        data=data,
-        method=method,
-        headers={
-            "Authorization": "Bearer " + token,
-            "Content-Type": "application/json",
-        },
+        BASE + path, data=data, method=method,
+        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(req, timeout=3) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        try:
-            detail = exc.read().decode("utf-8")
-        except Exception:
-            detail = str(exc)
+        detail = exc.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
     except OSError as exc:
         raise RuntimeError(f"Cannot reach L1-AI at {BASE}: {exc}") from exc
@@ -44,10 +32,9 @@ def main():
     if not token:
         print("Token is required.")
         return
-
     try:
         print("Connected:", request("/heartbeat", token, "POST"))
-        print("Commands: /status, /say TEXT, /forward TICKS, /stop, /quit")
+        print("Commands: /status, /say TEXT, /move DIRECTION [TICKS], /look YAW PITCH, /stop, /quit")
         while True:
             try:
                 line = input("L1> ").strip()
@@ -59,22 +46,29 @@ def main():
             if line == "/quit":
                 break
             try:
+                parts = line.split()
                 if line == "/status":
                     print(json.dumps(request("/status", token), indent=2))
-                elif line.startswith("/say "):
+                elif parts[0] == "/say" and len(parts) > 1:
+                    print(request("/task", token, "POST", {"action": "say", "message": line[5:]}))
+                elif parts[0] == "/move" and len(parts) in (2, 3):
+                    direction = parts[1].lower()
+                    ticks = int(parts[2]) if len(parts) == 3 else 20
+                    if direction not in {"forward", "back", "left", "right", "jump"}:
+                        raise ValueError("Direction must be forward/back/left/right/jump.")
+                    if not 1 <= ticks <= 100:
+                        raise ValueError("Ticks must be from 1 to 100.")
                     print(request("/task", token, "POST", {
-                        "action": "say", "message": line[5:],
+                        "action": "move", "direction": direction, "ticks": ticks,
                     }))
-                elif line.startswith("/forward"):
-                    parts = line.split()
-                    ticks = int(parts[1]) if len(parts) > 1 else 20
+                elif parts[0] == "/look" and len(parts) == 3:
                     print(request("/task", token, "POST", {
-                        "action": "forward", "ticks": ticks,
+                        "action": "look", "yaw": float(parts[1]), "pitch": float(parts[2]),
                     }))
                 elif line == "/stop":
                     print(request("/stop", token, "POST"))
                 else:
-                    print("Unknown command.")
+                    print("Unknown command or invalid arguments.")
             except (ValueError, RuntimeError) as exc:
                 print("Error:", exc)
 
