@@ -13,9 +13,9 @@ public final class L1AiScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = (width - 300) / 2;
-        int top = Math.max(28, (height - 210) / 2);
-        nameField = new TextFieldWidget(textRenderer, left + 18, top + 78, 264, 20,
+        int left = (width - 340) / 2;
+        int top = Math.max(12, (height - 246) / 2);
+        nameField = new TextFieldWidget(textRenderer, left + 18, top + 67, 304, 20,
                 Text.literal("Companion name"));
         nameField.setMaxLength(24);
         nameField.setText(L1AiConfig.get().companionName);
@@ -26,36 +26,44 @@ public final class L1AiScreen extends Screen {
             L1AiConfig.get().companionName = name.isEmpty() ? "L1-AI" : name;
             L1AiConfig.save();
             L1AiState.setStatus(L1AiState.getStatus(), "Settings saved");
-        }).dimensions(left + 18, top + 108, 128, 20).build());
+        }).dimensions(left + 18, top + 96, 145, 20).build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Start controller"), button ->
-                L1AiState.setStatus(L1AiState.Status.WAITING_FOR_CONTROLLER,
-                        "Waiting for separate L1-AI controller"))
-                .dimensions(left + 154, top + 108, 128, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Start API"), button ->
+                L1AiControllerServer.start())
+                .dimensions(left + 177, top + 96, 145, 20).build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Stop"), button ->
-                L1AiState.setStatus(L1AiState.Status.OFFLINE, "Controller stopped"))
-                .dimensions(left + 18, top + 134, 128, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Stop API"), button ->
+                L1AiControllerServer.stop())
+                .dimensions(left + 18, top + 122, 145, 20).build());
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Done"), button -> close())
-                .dimensions(left + 154, top + 134, 128, 20).build());
+                .dimensions(left + 177, top + 122, 145, 20).build());
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
-        int left = (width - 300) / 2;
-        int top = Math.max(28, (height - 210) / 2);
-        context.fill(left, top, left + 300, top + 190, 0xEE101426);
-        context.fill(left, top, left + 300, top + 3, 0xFF35C9FF);
+        int left = (width - 340) / 2;
+        int top = Math.max(12, (height - 246) / 2);
+        context.fill(left, top, left + 340, top + 246, 0xF0101426);
+        context.fill(left, top, left + 340, top + 3, 0xFF35C9FF);
         context.drawCenteredTextWithShadow(textRenderer, Text.literal("L1-AI  /  CONTROL CENTER"),
-                width / 2, top + 14, 0xFF67DFFF);
+                width / 2, top + 13, 0xFF67DFFF);
         context.drawTextWithShadow(textRenderer, Text.literal("Companion name"),
-                left + 18, top + 62, 0xFFFFFFFF);
+                left + 18, top + 52, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, Text.literal("API: " +
+                (L1AiControllerServer.isRunning() ? "RUNNING" : "STOPPED")),
+                left + 18, top + 153, L1AiControllerServer.isRunning() ? 0xFF70E6A1 : 0xFFFF9A9A);
         context.drawTextWithShadow(textRenderer, Text.literal("Status: " + L1AiState.getStatus()),
-                left + 18, top + 163, 0xFFB8C7E8);
+                left + 18, top + 168, 0xFFB8C7E8);
         context.drawTextWithShadow(textRenderer, Text.literal(L1AiState.getDetail()),
-                left + 18, top + 177, 0xFF8F9BB8);
+                left + 18, top + 182, 0xFF8F9BB8);
+        context.drawTextWithShadow(textRenderer, Text.literal("Controller address"),
+                left + 18, top + 202, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, Text.literal("http://127.0.0.1:" +
+                L1AiConfig.get().controllerPort), left + 130, top + 202, 0xFF67DFFF);
+        context.drawTextWithShadow(textRenderer, Text.literal("Access token: " +
+                L1AiConfig.get().controllerToken), left + 18, top + 218, 0xFFFFD580);
         super.render(context, mouseX, mouseY, delta);
     }
 
