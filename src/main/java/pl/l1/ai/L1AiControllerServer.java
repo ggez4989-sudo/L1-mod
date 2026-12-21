@@ -60,7 +60,7 @@ public final class L1AiControllerServer {
                     }
                     JsonObject task = JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
                     if (!L1AiTaskEngine.enqueue(task)) {
-                        reply(exchange, 400, "{\"error\":\"Unsupported action. Use say, forward or stop.\"}");
+                        reply(exchange, 400, "{\"error\":\"Unsupported action. Use say, move, look or stop.\"}");
                         return;
                     }
                     L1AiState.setStatus(L1AiState.Status.CONNECTED, "Task received");
