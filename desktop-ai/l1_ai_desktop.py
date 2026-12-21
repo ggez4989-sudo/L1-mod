@@ -123,6 +123,8 @@ class L1Desktop(tk.Tk):
         entry = ttk.Entry(bottom, textvariable=self.prompt)
         entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
         entry.bind("<Return>", lambda _event: self.send_message())
+        self.voice_button = ttk.Button(bottom, text="VOICE", command=self.start_voice_turn)
+        self.voice_button.pack(side="left", padx=(0, 8))
         self.send_button = ttk.Button(bottom, text="Wyślij", command=self.send_message)
         self.send_button.pack(side="right")
         self._append("L1-AI", "Cześć! Mogę odpowiadać na pytania i wyszukiwać aktualne informacje w internecie.")
