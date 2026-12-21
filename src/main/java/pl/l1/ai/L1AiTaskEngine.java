@@ -51,6 +51,7 @@ public final class L1AiTaskEngine {
     public static void tick(MinecraftClient client) {
         if (client.player == null || client.getNetworkHandler() == null) {
             movementTicks = 0;
+            looking = false;
             releaseMovement(client);
             return;
         }
@@ -63,7 +64,7 @@ public final class L1AiTaskEngine {
                 client.player.setPitch(targetPitch);
                 looking = false;
             } else {
-                // Exponential easing keeps camera movement smooth and frame-rate independent.
+                // Tick-based easing prevents abrupt camera snaps.
                 client.player.setYaw(client.player.getYaw() + yawDifference * 0.22F);
                 client.player.setPitch(client.player.getPitch() + pitchDifference * 0.22F);
             }
