@@ -7,16 +7,17 @@ Osobny program na komputerze do rozmowy z L1-AI oraz sprawdzania, czy mod Minecr
 - Klucz API OpenAI z dostępem do Responses API
 - Uruchomiony Minecraft z modem L1-AI i włączonym lokalnym API
 
-Podstawowy czat korzysta z biblioteki standardowej Pythona. Funkcje voice wymagają dodatkowych pakietów audio.
+Cała aplikacja korzysta z biblioteki standardowej Pythona. Voice używa wbudowanych mechanizmów mowy Windows/.NET — nie trzeba instalować pakietów Python.
 
-## Voice (rozmowa głosowa)
+## Voice (ciągła rozmowa bez przycisku nagrywania)
 
-1. Zainstaluj zależności: `python -m pip install -r requirements-voice.txt` (w katalogu `desktop-ai`).
-2. W aplikacji kliknij **VOICE** i mów przez około 6 sekund.
-3. L1-AI zamieni mowę na tekst, odpowie, a następnie odczyta odpowiedź głosem.
-4. Nagrywanie uruchamia się wyłącznie po kliknięciu przycisku. Wymagany jest mikrofon, głośniki i klucz API.
+1. Uruchom aplikację na Windows i kliknij **VOICE**.
+2. Mów normalnie — mikrofon nasłuchuje cały czas.
+3. Gdy skończysz mówić i miną **3 sekundy ciszy**, L1-AI rozpozna wypowiedź, odpowie i odczyta odpowiedź głosem.
+4. Po odpowiedzi sam wraca do nasłuchiwania. Możesz mówić dalej bez klikania przycisku.
+5. Kliknij **Zatrzymaj voice**, aby zakończyć rozmowę.
 
-Rozpoznawanie mowy korzysta z endpointu transkrypcji, a synteza z endpointu audio OpenAI. Koszty API mogą się naliczać.
+Voice korzysta z Windows Speech Recognition i Windows Speech Synthesis przez .NET System.Speech. Nie wymaga pip, sounddevice, soundfile ani dodatkowych paczek audio. Do rozpoznawania i odczytu po polsku system Windows musi mieć zainstalowaną obsługę mowy/język polski. Wymagany jest mikrofon, głośniki i klucz API OpenAI. Sam czat nadal korzysta z API i może generować koszty.
 
 ## Uruchomienie
 Windows: uruchom \`start_windows.bat\` albo wpisz w terminalu:
