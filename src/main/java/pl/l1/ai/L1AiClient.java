@@ -26,9 +26,13 @@ public final class L1AiClient implements ClientModInitializer {
             while (openPanelKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new L1AiScreen());
             }
+            L1AiState.updateGameState(client.player != null && client.getNetworkHandler() != null);
             L1AiTaskEngine.tick(client);
         });
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> L1AiControllerServer.stop());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            L1AiControllerServer.stop();
+            L1AiTaskEngine.stop();
+        });
         LOGGER.info("L1-AI initialized. Press Right Shift to open the control center.");
     }
 }
