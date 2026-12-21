@@ -75,6 +75,9 @@ def main():
             except (ValueError, RuntimeError) as exc:
                 print("Error:", exc)
 
+    except (RuntimeError, OSError) as exc:
+        print("Connection error:", exc)
+
 
 if __name__ == "__main__":
     main()
