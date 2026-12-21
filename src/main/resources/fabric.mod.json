@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "l1ai",
+  "version": "${version}",
+  "name": "L1-AI",
+  "description": "A separate Minecraft companion client powered by AI.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "pl.l1.ai.L1AiClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
