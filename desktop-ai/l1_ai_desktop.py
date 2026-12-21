@@ -197,7 +197,8 @@ class L1Desktop(tk.Tk):
             self.after(0, lambda: self._finish_answer(answer))
         except Exception as exc:
             self.history.pop() if self.history and self.history[-1].get("role") == "user" else None
-            self.after(0, lambda: self._finish_error(str(exc)))
+            error_message = str(exc)
+            self.after(0, lambda message=error_message: self._finish_error(message))
 
     def _finish_answer(self, answer):
         self._append("L1-AI", answer)
