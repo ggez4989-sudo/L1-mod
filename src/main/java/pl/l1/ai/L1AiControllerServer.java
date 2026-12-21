@@ -21,7 +21,7 @@ public final class L1AiControllerServer {
         if (server != null) return true;
         try {
             int port = L1AiConfig.get().controllerPort;
-            server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+            server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 0);
             server.createContext("/status", exchange -> {
                 if (!authorized(exchange)) return;
                 if (!"GET".equals(exchange.getRequestMethod())) {
