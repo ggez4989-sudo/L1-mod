@@ -248,10 +248,27 @@ class L1Desktop(tk.Tk):
 
     def _finish_answer(self, answer):
         self._append("L1-AI", answer)
+        should_speak = self.voice_reply
+        self.voice_reply = False
         self._finish()
+        if should_speak:
+            api_key = self.api_key.get().strip()
+            self.voice_button.configure(state="disabled", text="Mówię…")
+            threading.Thread(target=self._speak_worker, args=(answer, api_key), daemon=True).start()
+
+    def _speak_worker(self, answer, api_key):
+        try:
+            from voice_io import speak_text
+            speak_text(answer, api_key)
+            self.after(0, lambda: self.voice_button.configure(state="normal", text="VOICE"))
+        except Exception as exc:
+            message = str(exc)
+            self.after(0, lambda value=message: self._voice_failed(value))
 
     def _finish_error(self, error):
         self._append("BŁĄD", error, "error")
+        self.voice_reply = False
+        self.voice_button.configure(state="normal", text="VOICE")
         self._finish()
 
     def _finish(self):
