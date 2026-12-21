@@ -3,14 +3,16 @@ package pl.l1.ai;
 import com.google.gson.JsonObject;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
-
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class L1AiTaskEngine {
+    private static final int MAX_QUEUE_SIZE = 64;
     private static final ConcurrentLinkedQueue<JsonObject> TASKS = new ConcurrentLinkedQueue<>();
-    private static int movementTicks = 0;
+    private static final AtomicInteger QUEUE_SIZE = new AtomicInteger();
+    private static volatile int movementTicks;
+    private static volatile boolean looking;
     private static KeyBinding activeMovementKey;
-    private static boolean looking;
     private static float targetYaw;
     private static float targetPitch;
 
@@ -18,22 +20,51 @@ public final class L1AiTaskEngine {
 
     public static boolean enqueue(JsonObject task) {
         if (task == null || !task.has("action") || !task.get("action").isJsonPrimitive()) return false;
-        String action = task.get("action").getAsString();
-        if (!action.equals("say") && !action.equals("move") && !action.equals("look") && !action.equals("stop")) {
+        String action;
+        try { action = task.get("action").getAsString(); }
+        catch (RuntimeException exception) { return false; }
+        if (!action.equals("say") && !action.equals("move") && !action.equals("look") && !action.equals("stop")) return false;
+
+        JsonObject safe = task.deepCopy();
+        try {
+            switch (action) {
+                case "say" -> {
+                    if (!safe.has("message") || !safe.get("message").isJsonPrimitive()) return false;
+                    String message = safe.get("message").getAsString();
+                    if (message.isBlank() || message.length() > 256 || message.indexOf('\n') >= 0 || message.indexOf('\r') >= 0) return false;
+                }
+                case "move" -> {
+                    String direction = safe.has("direction") ? safe.get("direction").getAsString() : "forward";
+                    if (!direction.equals("forward") && !direction.equals("back") && !direction.equals("left")
+                            && !direction.equals("right") && !direction.equals("jump")) return false;
+                    int ticks = safe.has("ticks") ? safe.get("ticks").getAsInt() : 20;
+                    if (ticks < 1 || ticks > 100) return false;
+                }
+                case "look" -> {
+                    float yaw = safe.has("yaw") ? safe.get("yaw").getAsFloat() : 0.0F;
+                    float pitch = safe.has("pitch") ? safe.get("pitch").getAsFloat() : 0.0F;
+                    if (!Float.isFinite(yaw) || !Float.isFinite(pitch) || Math.abs(yaw) > 36000.0F || Math.abs(pitch) > 90.0F) return false;
+                }
+                default -> { }
+            }
+        } catch (RuntimeException exception) { return false; }
+
+        if (action.equals("stop")) { stop(); return true; }
+        if (QUEUE_SIZE.incrementAndGet() > MAX_QUEUE_SIZE) {
+            QUEUE_SIZE.decrementAndGet();
             return false;
         }
-        TASKS.offer(task.deepCopy());
+        TASKS.offer(safe);
         return true;
     }
 
     public static void stop() {
         TASKS.clear();
+        QUEUE_SIZE.set(0);
         movementTicks = 0;
         looking = false;
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client != null) {
-            client.execute(() -> releaseMovement(client));
-        }
+        if (client != null) client.execute(() -> releaseMovement(client));
     }
 
     private static void releaseMovement(MinecraftClient client) {
@@ -55,37 +86,26 @@ public final class L1AiTaskEngine {
             releaseMovement(client);
             return;
         }
-
         if (looking) {
             float yawDifference = wrapDegrees(targetYaw - client.player.getYaw());
             float pitchDifference = targetPitch - client.player.getPitch();
-            if (Math.abs(yawDifference) < 0.25F && Math.abs(pitchDifference) < 0.25F) {
+            if (Math.abs(yawDifference) < 0.18F && Math.abs(pitchDifference) < 0.18F) {
                 client.player.setYaw(targetYaw);
                 client.player.setPitch(targetPitch);
                 looking = false;
             } else {
-                // Tick-based easing prevents abrupt camera snaps.
-                client.player.setYaw(client.player.getYaw() + yawDifference * 0.22F);
-                client.player.setPitch(client.player.getPitch() + pitchDifference * 0.22F);
+                client.player.setYaw(client.player.getYaw() + yawDifference * 0.18F);
+                client.player.setPitch(client.player.getPitch() + pitchDifference * 0.18F);
             }
         }
-
-        if (movementTicks > 0) {
-            movementTicks--;
-            if (movementTicks == 0) releaseMovement(client);
-        }
+        if (movementTicks > 0 && --movementTicks == 0) releaseMovement(client);
 
         JsonObject task = TASKS.poll();
         if (task == null) return;
-
+        QUEUE_SIZE.updateAndGet(value -> Math.max(0, value - 1));
         String action = task.get("action").getAsString();
         switch (action) {
-            case "say" -> {
-                String message = task.has("message") ? task.get("message").getAsString() : "";
-                if (!message.isBlank() && message.length() <= 256) {
-                    client.getNetworkHandler().sendChatMessage(message);
-                }
-            }
+            case "say" -> client.getNetworkHandler().sendChatMessage(task.get("message").getAsString());
             case "move" -> {
                 String direction = task.has("direction") ? task.get("direction").getAsString() : "forward";
                 KeyBinding key = switch (direction) {
@@ -98,8 +118,7 @@ public final class L1AiTaskEngine {
                 };
                 if (key != null) {
                     releaseMovement(client);
-                    int ticks = task.has("ticks") ? task.get("ticks").getAsInt() : 20;
-                    movementTicks = Math.max(1, Math.min(100, ticks));
+                    movementTicks = task.has("ticks") ? task.get("ticks").getAsInt() : 20;
                     activeMovementKey = key;
                     activeMovementKey.setPressed(true);
                 }
@@ -122,6 +141,6 @@ public final class L1AiTaskEngine {
         return degrees;
     }
 
-    public static int queuedTasks() { return TASKS.size(); }
+    public static int queuedTasks() { return QUEUE_SIZE.get(); }
     public static boolean isMoving() { return movementTicks > 0; }
 }
