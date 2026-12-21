@@ -10,9 +10,10 @@ public final class L1AiScreen extends Screen {
     private TextFieldWidget nameField;
     private long openedAt;
     private float animationTime;
+    private boolean revealToken;
 
     private static final int PANEL_WIDTH = 360;
-    private static final int PANEL_HEIGHT = 260;
+    private static final int PANEL_HEIGHT = 286;
     private static final int CYAN = 0xFF35C9FF;
     private static final int WHITE = 0xFFF2F7FF;
 
@@ -49,6 +50,10 @@ public final class L1AiScreen extends Screen {
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), button -> close())
                 .dimensions(left + 185, top + 140, 155, 22).build());
+
+        addDrawableChild(ButtonWidget.builder(Text.literal("Pokaż / ukryj token API"), button ->
+                revealToken = !revealToken)
+                .dimensions(left + 20, top + 168, 320, 20).build());
     }
 
     private float easeOutCubic(float value) {
@@ -108,15 +113,15 @@ public final class L1AiScreen extends Screen {
         int statusColor = running ? 0xFF70E6A1 : 0xFFFF9A9A;
         int dotColor = running ? 0xFF70E6A1 : 0xFFFF7777;
         int dotSize = running ? 5 + Math.round(pulse * 2.0F) : 5;
-        context.fill(left + 20, top + 179, left + 20 + dotSize, top + 179 + dotSize,
+        context.fill(left + 20, top + 198, left + 20 + dotSize, top + 198 + dotSize,
                 withAlpha(dotColor, entrance));
         context.drawTextWithShadow(textRenderer,
                 Text.literal("API: " + (running ? "DZIAŁA" : "WYŁĄCZONE")),
-                left + 34, top + 177, withAlpha(statusColor, entrance));
+                left + 34, top + 196, withAlpha(statusColor, entrance));
 
         // Animated status meter.
         int meterLeft = left + 20;
-        int meterTop = top + 190;
+        int meterTop = top + 209;
         context.fill(meterLeft, meterTop, meterLeft + 320, meterTop + 2,
                 withAlpha(0x34415D, entrance));
         int meterWidth = running ? 320 : Math.round(70.0F + slowPulse * 38.0F);
@@ -124,15 +129,15 @@ public final class L1AiScreen extends Screen {
                 withAlpha(running ? 0x70E6A1 : 0x66809F, entrance));
 
         context.drawTextWithShadow(textRenderer, Text.literal("Status: " + L1AiState.getStatus()),
-                left + 20, top + 199, withAlpha(0xB8C7E8, entrance));
+                left + 20, top + 218, withAlpha(0xB8C7E8, entrance));
         context.drawTextWithShadow(textRenderer, Text.literal(L1AiState.getDetail()),
-                left + 20, top + 214, withAlpha(0x8F9BB8, entrance));
+                left + 20, top + 233, withAlpha(0x8F9BB8, entrance));
 
         context.drawTextWithShadow(textRenderer, Text.literal("Adres kontrolera"),
-                left + 20, top + 232, withAlpha(WHITE, entrance));
+                left + 20, top + 251, withAlpha(WHITE, entrance));
         context.drawTextWithShadow(textRenderer,
                 Text.literal("http://127.0.0.1:" + L1AiConfig.get().controllerPort),
-                left + 132, top + 232, withAlpha(0x67DFFF, entrance));
+                left + 132, top + 251, withAlpha(0x67DFFF, entrance));
 
         // Never render the API bearer token in the GUI.
         context.drawTextWithShadow(textRenderer,
