@@ -37,6 +37,7 @@ L1-AI is a Fabric client mod for a Minecraft companion that is intended to run i
 
    - `/status`
    - `/say Hello`
+   - `/command server survival` (sends `/server survival` if the server provides that command)
    - `/move forward 20` (also `back`, `left`, `right`, `jump`; 1–100 ticks)\n   - `/look 90 0` (yaw and pitch)
    - `/stop`
    - `/quit`
@@ -76,10 +77,11 @@ Use the companion only in single-player/LAN worlds or servers where automated cl
 
 ## Desktop AI assistant (internet chat + mod monitor)
 
-A separate GUI application is available in `desktop-ai/`. It provides a Polish AI chat with live web search and checks every few seconds whether the local L1-AI mod API is responding.
+A separate GUI application is available in `desktop-ai/`. It provides a Polish AI chat with live web search, optional push-to-talk voice input with spoken replies, and checks every few seconds whether the local L1-AI mod API is responding.
 
 1. Start Minecraft, open the mod panel with Right Shift, and click **Uruchom API**.
-2. Start `desktop-ai/start_windows.bat` on Windows (or run `python desktop-ai/l1_ai_desktop.py`).
+2. Optional voice setup: run `python -m pip install -r desktop-ai/requirements-voice.txt`.
+3. Start `desktop-ai/start_windows.bat` on Windows (or run `python desktop-ai/l1_ai_desktop.py`).
 3. Paste the mod access token and your own OpenAI API key into the desktop app, then save settings.
 4. Chat with L1-AI in the desktop window. The status indicator reports whether the mod is online.
 
