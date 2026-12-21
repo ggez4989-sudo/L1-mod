@@ -23,7 +23,7 @@ public final class L1AiTaskEngine {
         String action;
         try { action = task.get("action").getAsString(); }
         catch (RuntimeException exception) { return false; }
-        if (!action.equals("say") && !action.equals("move") && !action.equals("look") && !action.equals("stop")) return false;
+        if (!action.equals("say") && !action.equals("move") && !action.equals("look") && !action.equals("command") && !action.equals("stop")) return false;
 
         JsonObject safe = task.deepCopy();
         try {
@@ -44,6 +44,14 @@ public final class L1AiTaskEngine {
                     float yaw = safe.has("yaw") ? safe.get("yaw").getAsFloat() : 0.0F;
                     float pitch = safe.has("pitch") ? safe.get("pitch").getAsFloat() : 0.0F;
                     if (!Float.isFinite(yaw) || !Float.isFinite(pitch) || Math.abs(yaw) > 36000.0F || Math.abs(pitch) > 90.0F) return false;
+                }
+                case "command" -> {
+                    if (!safe.has("command") || !safe.get("command").isJsonPrimitive()) return false;
+                    String command = safe.get("command").getAsString().trim();
+                    if (command.startsWith("/")) command = command.substring(1);
+                    if (command.isBlank() || command.length() > 256 || command.indexOf('\n') >= 0
+                            || command.indexOf('\r') >= 0 || command.chars().anyMatch(Character::isISOControl)) return false;
+                    safe.addProperty("command", command);
                 }
                 default -> { }
             }
@@ -106,6 +114,7 @@ public final class L1AiTaskEngine {
         String action = task.get("action").getAsString();
         switch (action) {
             case "say" -> client.getNetworkHandler().sendChatMessage(task.get("message").getAsString());
+            case "command" -> client.getNetworkHandler().sendChatCommand(task.get("command").getAsString());
             case "move" -> {
                 String direction = task.has("direction") ? task.get("direction").getAsString() : "forward";
                 KeyBinding key = switch (direction) {
