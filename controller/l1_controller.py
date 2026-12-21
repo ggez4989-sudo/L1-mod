@@ -34,7 +34,7 @@ def main():
         return
     try:
         print("Connected:", request("/heartbeat", token, "POST"))
-        print("Commands: /status, /say TEXT, /move DIRECTION [TICKS], /look YAW PITCH, /stop, /quit")
+        print("Commands: /status, /say TEXT, /command COMMAND, /move DIRECTION [TICKS], /look YAW PITCH, /stop, /quit")
         while True:
             try:
                 line = input("L1> ").strip()
@@ -51,6 +51,9 @@ def main():
                     print(json.dumps(request("/status", token), indent=2))
                 elif parts[0] == "/say" and len(parts) > 1:
                     print(request("/task", token, "POST", {"action": "say", "message": line[5:]}))
+                elif parts[0] == "/command" and len(parts) > 1:
+                    command = line[len("/command"):].strip()
+                    print(request("/task", token, "POST", {"action": "command", "command": command}))
                 elif parts[0] == "/move" and len(parts) in (2, 3):
                     direction = parts[1].lower()
                     ticks = int(parts[2]) if len(parts) == 3 else 20
