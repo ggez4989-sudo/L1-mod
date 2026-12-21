@@ -65,6 +65,7 @@ class L1Desktop(tk.Tk):
         self.config_data = load_config()
         self.history = []
         self.busy = False
+        self.voice_reply = False
         self._build()
         self.after(500, self.check_status)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -160,6 +161,38 @@ class L1Desktop(tk.Tk):
                 self.after(0, lambda: self.status_label.configure(text=label, foreground=color))
             threading.Thread(target=worker, daemon=True).start()
         self.after(3000, self.check_status)
+
+
+    def start_voice_turn(self):
+        if self.busy:
+            return
+        key = self.api_key.get().strip()
+        if not key:
+            messagebox.showwarning("Brak klucza API", "Najpierw wpisz klucz API OpenAI.")
+            return
+        self.voice_button.configure(state="disabled", text="Słucham…")
+        self._append("INFO", "Nagrywanie przez 6 sekund. Powiedz swoją wiadomość.", "meta")
+        threading.Thread(target=self._voice_worker, args=(key,), daemon=True).start()
+
+    def _voice_worker(self, api_key):
+        try:
+            from voice_io import record_and_transcribe
+            transcript = record_and_transcribe(api_key, seconds=6)
+            self.after(0, lambda value=transcript: self._voice_ready(value))
+        except Exception as exc:
+            message = str(exc)
+            self.after(0, lambda value=message: self._voice_failed(value))
+
+    def _voice_ready(self, transcript):
+        self.voice_button.configure(state="normal", text="VOICE")
+        self._append("TY (VOICE)", transcript, "user")
+        self.prompt.set(transcript)
+        self.voice_reply = True
+        self.send_message()
+
+    def _voice_failed(self, error):
+        self.voice_button.configure(state="normal", text="VOICE")
+        self._append("VOICE", error, "error")
 
     def send_message(self):
         text = self.prompt.get().strip()
