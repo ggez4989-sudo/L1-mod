@@ -3,6 +3,7 @@ package pl.l1.ai;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
@@ -25,7 +26,9 @@ public final class L1AiClient implements ClientModInitializer {
             while (openPanelKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new L1AiScreen());
             }
+            L1AiTaskEngine.tick(client);
         });
-        LOGGER.info("L1-AI initialized.");
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> L1AiControllerServer.stop());
+        LOGGER.info("L1-AI initialized. Press Right Shift to open the control center.");
     }
 }
