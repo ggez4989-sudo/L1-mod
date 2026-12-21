@@ -191,7 +191,13 @@ class L1Desktop(tk.Tk):
                 if not transcript:
                     continue
                 self.after(0, lambda value=transcript: self._append("TY (VOICE)", value, "user"))
-                self.after(0, lambda value=transcript: self._offer_voice_actions(value))
+                # Pause microphone processing until any Minecraft action prompt is handled.
+                action_prompt_done = threading.Event()
+                self.after(0, lambda value=transcript, done=action_prompt_done:
+                           self._offer_voice_actions_and_signal(value, done))
+                action_prompt_done.wait()
+                if not self.voice_active:
+                    break
                 answer = self._get_ai_answer(transcript, api_key)
                 self.after(0, lambda value=answer: self._append("L1-AI", value))
                 if self.voice_active:
@@ -235,6 +241,12 @@ class L1Desktop(tk.Tk):
             )
         self.history.append({"role": "assistant", "content": answer})
         return answer
+
+    def _offer_voice_actions_and_signal(self, transcript, done):
+        try:
+            self._offer_voice_actions(transcript)
+        finally:
+            done.set()
 
     def _offer_voice_actions(self, transcript):
         commands = []
