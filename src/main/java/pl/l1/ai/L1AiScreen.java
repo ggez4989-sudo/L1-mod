@@ -60,8 +60,7 @@ public final class L1AiScreen extends Screen {
         int panelWidth = 360;
         int panelHeight = 260;
         int left = (width - panelWidth) / 2;
-        int targetTop = (height - panelHeight) / 2;
-        int top = Math.max(12, targetTop + Math.round((1.0F - entrance) * 18.0F));
+        int top = Math.max(12, (height - panelHeight) / 2);
         int alpha = Math.round(entrance * 255.0F);
 
         // Subtle animated ambient light behind the panel.
@@ -109,6 +108,9 @@ public final class L1AiScreen extends Screen {
         context.drawTextWithShadow(textRenderer,
                 Text.literal("http://127.0.0.1:" + L1AiConfig.get().controllerPort),
                 left + 132, top + 232, (textAlpha << 24) | 0x0067DFFF);
+        context.drawTextWithShadow(textRenderer,
+                Text.literal("Token dostępu: " + L1AiConfig.get().controllerToken),
+                left + 20, top + 248, (textAlpha << 24) | 0x00FFD580);
 
         super.render(context, mouseX, mouseY, delta);
     }
