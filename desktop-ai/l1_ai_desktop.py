@@ -187,12 +187,23 @@ class L1Desktop(tk.Tk):
             result = http_json("https://api.openai.com/v1/responses",
                                token=api_key, payload=payload, timeout=90)
             answer_parts = []
+            citations = []
             for item in result.get("output", []):
                 if item.get("type") == "message":
                     for part in item.get("content", []):
                         if part.get("type") in ("output_text", "text") and part.get("text"):
                             answer_parts.append(part["text"])
+                        for annotation in part.get("annotations", []):
+                            if annotation.get("type") == "url_citation":
+                                url = annotation.get("url")
+                                title = annotation.get("title") or url
+                                if url and url not in [entry[1] for entry in citations]:
+                                    citations.append((title, url))
             answer = "\n".join(answer_parts).strip() or "Nie otrzymałem tekstowej odpowiedzi."
+            if citations:
+                answer += "\n\nŹródła:\n" + "\n".join(
+                    f"- {title}: {url}" for title, url in citations[:8]
+                )
             self.history.append({"role": "assistant", "content": answer})
             self.after(0, lambda: self._finish_answer(answer))
         except Exception as exc:
