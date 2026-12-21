@@ -175,12 +175,13 @@ class L1Desktop(tk.Tk):
         if not self.api_key.get().strip():
             messagebox.showwarning("Brak klucza API", "Najpierw wpisz klucz API OpenAI.")
             return
+        api_key = self.api_key.get().strip()
         self.voice_active = True
         self.voice_button.configure(text="Zatrzymaj voice", state="normal")
         self._append("VOICE", "Tryb rozmowy włączony. Mów normalnie; po 3 sekundach ciszy L1-AI odpowie.", "meta")
-        threading.Thread(target=self._voice_conversation_worker, daemon=True).start()
+        threading.Thread(target=self._voice_conversation_worker, args=(api_key,), daemon=True).start()
 
-    def _voice_conversation_worker(self):
+    def _voice_conversation_worker(self, api_key):
         try:
             from voice_io import listen_once, speak_text
             while self.voice_active:
@@ -191,7 +192,7 @@ class L1Desktop(tk.Tk):
                     continue
                 self.after(0, lambda value=transcript: self._append("TY (VOICE)", value, "user"))
                 self.after(0, lambda value=transcript: self._offer_voice_actions(value))
-                answer = self._get_ai_answer(transcript, self.api_key.get().strip())
+                answer = self._get_ai_answer(transcript, api_key)
                 self.after(0, lambda value=answer: self._append("L1-AI", value))
                 if self.voice_active:
                     speak_text(answer)
