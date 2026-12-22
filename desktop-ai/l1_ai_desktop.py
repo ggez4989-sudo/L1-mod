@@ -15,11 +15,12 @@ from urllib.error import HTTPError, URLError
 APP_DIR = Path.home() / ".l1-ai"
 CONFIG_FILE = APP_DIR / "desktop.json"
 DEFAULT_API = "http://127.0.0.1:38761"
-DEFAULT_MODEL = "qwen2.5:3b"
+DEFAULT_MODEL = "gemma4:12b"
+FALLBACK_MODEL = "qwen2.5:3b"
 DEFAULT_OLLAMA = "http://127.0.0.1:11434"
 SYSTEM_PROMPT = (
     "Jesteś L1-AI, pomocnikiem użytkownika i asystentem Minecraft. "
-    "Odpowiadaj po polsku, konkretnie i jasno. Jeśli pytanie wymaga aktualnych "
+    "Zawsze odpowiadaj po polsku, konkretnie i jasno. "
     "Nie zakładaj, że masz dostęp do internetu ani aktualnych danych. "
     "Nie twierdź, że wykonałeś akcję w Minecraft, jeśli nie masz potwierdzenia."
 )
@@ -27,7 +28,10 @@ SYSTEM_PROMPT = (
 
 def load_config():
     try:
-        return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        if data.get("model") == "qwen2.5:3b":
+            data["model"] = DEFAULT_MODEL
+        return data
     except (OSError, ValueError):
         return {}
 
@@ -134,7 +138,7 @@ class L1Desktop(tk.Tk):
         self.send_button = ttk.Button(bottom, text="Wyślij", command=self.send_message)
         self.send_button.pack(side="right")
         self._append("L1-AI", "Cześć! Działam lokalnie przez Ollama. Nie potrzebuję klucza OpenAI.")
-        self._append("INFO", "Zainstaluj Ollama i pobierz model, np. qwen2.5:3b. Pierwsze pobranie wymaga internetu; rozmowy działają lokalnie.", "meta")
+        self._append("INFO", "Model główny: gemma4:12b. Model zapasowy: qwen2.5:3b. Oba działają lokalnie przez Ollama.", "meta")
 
     def _append(self, who, message, tag=None):
         self.chat.configure(state="normal")
