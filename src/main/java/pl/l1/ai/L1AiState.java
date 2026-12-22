@@ -9,8 +9,20 @@ public final class L1AiState {
 
     private L1AiState() {}
 
-    public static Status getStatus() { return status; }
-    public static String getDetail() { return detail; }
+    public static Status getStatus() {
+        if (status == Status.CONNECTED
+                && System.currentTimeMillis() - lastControllerContact > 10_000L) {
+            return Status.WAITING_FOR_CONTROLLER;
+        }
+        return status;
+    }
+    public static String getDetail() {
+        if (status == Status.CONNECTED
+                && System.currentTimeMillis() - lastControllerContact > 10_000L) {
+            return "Waiting for controller heartbeat";
+        }
+        return detail;
+    }
     public static boolean isInGame() { return inGame; }
     public static long getLastControllerContact() { return lastControllerContact; }
 
