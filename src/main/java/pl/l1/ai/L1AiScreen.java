@@ -3,15 +3,12 @@ package pl.l1.ai;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 
 public final class L1AiScreen extends Screen {
     private TextFieldWidget nameField;
-    private TextFieldWidget tokenField;
     private long openedAt;
     private float animationTime;
-    private boolean revealToken;
 
     private static final int PANEL_WIDTH = 360;
     private static final int PANEL_HEIGHT = 330;
@@ -34,14 +31,6 @@ public final class L1AiScreen extends Screen {
         nameField.setText(L1AiConfig.get().companionName);
         addDrawableChild(nameField);
 
-        tokenField = new TextFieldWidget(textRenderer, left + 20, top + 270, 320, 20,
-                Text.literal("Token API"));
-        tokenField.setMaxLength(64);
-        tokenField.setEditable(false);
-        tokenField.setVisible(false);
-        tokenField.setText(L1AiConfig.get().controllerToken);
-        addDrawableChild(tokenField);
-
         addDrawableChild(ButtonWidget.builder(Text.literal("Zapisz ustawienia"), button -> {
             String name = nameField.getText().trim();
             L1AiConfig.get().companionName = name.isEmpty() ? "L1-AI" : name;
@@ -60,16 +49,17 @@ public final class L1AiScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), button -> close())
                 .dimensions(left + 185, top + 140, 155, 22).build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Pokaż / ukryj token API"), button -> {
-            revealToken = !revealToken;
-            tokenField.setText(L1AiConfig.get().controllerToken);
-            tokenField.setVisible(revealToken);
-            if (revealToken) tokenField.setFocused(true);
+        addDrawableChild(ButtonWidget.builder(Text.literal("Kopiuj token"), button -> {
+            String token = L1AiConfig.get().controllerToken;
+            if (token != null && !token.isEmpty()) {
+                client.keyboard.setClipboard(token);
+                L1AiState.setStatus(L1AiState.getStatus(), "Token skopiowany do schowka");
+            } else {
+                L1AiState.setStatus(L1AiState.getStatus(), "Brak tokenu do skopiowania");
+            }
         }).dimensions(left + 20, top + 168, 320, 20).build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Kopiuj token"), button ->
-                client.keyboard.setClipboard(L1AiConfig.get().controllerToken))
-                .dimensions(left + 20, top + 296, 155, 20).build());
+
     }
 
     private float easeOutCubic(float value) {
