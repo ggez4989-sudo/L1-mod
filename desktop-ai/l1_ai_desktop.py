@@ -15,11 +15,12 @@ from urllib.error import HTTPError, URLError
 APP_DIR = Path.home() / ".l1-ai"
 CONFIG_FILE = APP_DIR / "desktop.json"
 DEFAULT_API = "http://127.0.0.1:38761"
-DEFAULT_MODEL = "gpt-6.3-astra"
+DEFAULT_MODEL = "qwen2.5:3b"
+DEFAULT_OLLAMA = "http://127.0.0.1:11434"
 SYSTEM_PROMPT = (
     "Jesteś L1-AI, pomocnikiem użytkownika i asystentem Minecraft. "
     "Odpowiadaj po polsku, konkretnie i jasno. Jeśli pytanie wymaga aktualnych "
-    "informacji, używaj wyszukiwania internetowego i podawaj źródła jako linki. "
+    "Nie zakładaj, że masz dostęp do internetu ani aktualnych danych. "
     "Nie twierdź, że wykonałeś akcję w Minecraft, jeśli nie masz potwierdzenia."
 )
 
@@ -89,26 +90,29 @@ class L1Desktop(tk.Tk):
 
         settings = ttk.Frame(self, padding=(14, 0, 14, 10))
         settings.pack(fill="x")
-        ttk.Label(settings, text="Klucz API OpenAI").grid(row=0, column=0, sticky="w")
-        self.api_key = tk.StringVar(value=self.config_data.get("api_key", ""))
-        ttk.Entry(settings, textvariable=self.api_key, show="•", width=42).grid(
+        ttk.Label(settings, text="Lokalny model Ollama").grid(row=0, column=0, sticky="w")
+        self.model = tk.StringVar(value=self.config_data.get("model", DEFAULT_MODEL))
+        ttk.Entry(settings, textvariable=self.model, width=42).grid(
             row=1, column=0, padx=(0, 10), sticky="ew")
         ttk.Label(settings, text="Token z panelu moda").grid(row=0, column=1, sticky="w")
         self.token = tk.StringVar(value=self.config_data.get("token", ""))
         ttk.Entry(settings, textvariable=self.token, show="•", width=38).grid(
             row=1, column=1, sticky="ew")
-        ttk.Label(settings, text="Adres API moda").grid(row=2, column=0, sticky="w", pady=(8, 0))
-        self.base_url = tk.StringVar(value=self.config_data.get("base_url", DEFAULT_API))
-        ttk.Entry(settings, textvariable=self.base_url).grid(
+        ttk.Label(settings, text="Adres Ollama").grid(row=2, column=0, sticky="w", pady=(8, 0))
+        self.ollama_url = tk.StringVar(value=self.config_data.get("ollama_url", DEFAULT_OLLAMA))
+        ttk.Entry(settings, textvariable=self.ollama_url).grid(
             row=3, column=0, sticky="ew", padx=(0, 10))
+        ttk.Label(settings, text="Adres API moda").grid(row=2, column=1, sticky="w", pady=(8, 0))
+        self.base_url = tk.StringVar(value=self.config_data.get("base_url", DEFAULT_API))
+        ttk.Entry(settings, textvariable=self.base_url).grid(row=3, column=1, sticky="ew")
         ttk.Button(settings, text="Zapisz ustawienia", command=self.save_settings).grid(
-            row=3, column=1, sticky="ew")
+            row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         settings.columnconfigure(0, weight=1)
         settings.columnconfigure(1, weight=1)
 
         chat_frame = ttk.Frame(self, padding=(14, 4, 14, 14))
         chat_frame.pack(fill="both", expand=True)
-        ttk.Label(chat_frame, text="Rozmowa z L1-AI  •  internet + wyszukiwanie",
+        ttk.Label(chat_frame, text="Rozmowa z L1-AI  •  lokalny model, bez OpenAI API",
                   font=("Segoe UI", 12, "bold"), foreground="#62d9ff").pack(anchor="w", pady=(0, 8))
         self.chat = tk.Text(chat_frame, wrap="word", bg="#171e35", fg="#edf3ff",
                             insertbackground="white", relief="flat", padx=12, pady=10,
@@ -129,8 +133,8 @@ class L1Desktop(tk.Tk):
         self.voice_button.pack(side="left", padx=(0, 8))
         self.send_button = ttk.Button(bottom, text="Wyślij", command=self.send_message)
         self.send_button.pack(side="right")
-        self._append("L1-AI", "Cześć! Mogę odpowiadać na pytania i wyszukiwać aktualne informacje w internecie.")
-        self._append("INFO", "Wymagany jest klucz API OpenAI. Koszt użycia API zależy od modelu i wyszukiwania.", "meta")
+        self._append("L1-AI", "Cześć! Działam lokalnie przez Ollama. Nie potrzebuję klucza OpenAI.")
+        self._append("INFO", "Zainstaluj Ollama i pobierz model, np. qwen2.5:3b. Pierwsze pobranie wymaga internetu; rozmowy działają lokalnie.", "meta")
 
     def _append(self, who, message, tag=None):
         self.chat.configure(state="normal")
@@ -140,7 +144,9 @@ class L1Desktop(tk.Tk):
         self.chat.see("end")
 
     def save_settings(self):
-        data = {"api_key": self.api_key.get().strip(), "token": self.token.get().strip(),
+        data = {"model": self.model.get().strip() or DEFAULT_MODEL,
+                "ollama_url": self.ollama_url.get().strip().rstrip("/"),
+                "token": self.token.get().strip(),
                 "base_url": self.base_url.get().strip().rstrip("/")}
         save_config(data)
         self.config_data = data
@@ -173,16 +179,14 @@ class L1Desktop(tk.Tk):
             return
         if self.busy:
             return
-        if not self.api_key.get().strip():
-            messagebox.showwarning("Brak klucza API", "Najpierw wpisz klucz API OpenAI.")
-            return
-        api_key = self.api_key.get().strip()
+        model = self.model.get().strip() or DEFAULT_MODEL
+        ollama_url = self.ollama_url.get().strip().rstrip("/")
         self.voice_active = True
         self.voice_button.configure(text="Zatrzymaj voice", state="normal")
         self._append("VOICE", "Tryb rozmowy włączony. Mów normalnie; po 3 sekundach ciszy L1-AI odpowie.", "meta")
-        threading.Thread(target=self._voice_conversation_worker, args=(api_key,), daemon=True).start()
+        threading.Thread(target=self._voice_conversation_worker, args=(ollama_url, model), daemon=True).start()
 
-    def _voice_conversation_worker(self, api_key):
+    def _voice_conversation_worker(self, ollama_url, model):
         try:
             from voice_io import listen_once, speak_text
             while self.voice_active:
@@ -199,7 +203,7 @@ class L1Desktop(tk.Tk):
                 action_prompt_done.wait()
                 if not self.voice_active:
                     break
-                answer = self._get_ai_answer(transcript, api_key)
+                answer = self._get_ai_answer(transcript, ollama_url, model)
                 self.after(0, lambda value=answer: self._append("L1-AI", value))
                 if self.voice_active:
                     spoken_answer = answer.split("\n\nŹródła:", 1)[0].strip()
@@ -213,35 +217,18 @@ class L1Desktop(tk.Tk):
             self.voice_active = False
             self.after(0, lambda: self.voice_button.configure(text="VOICE", state="normal"))
 
-    def _get_ai_answer(self, user_text, api_key):
+    def _get_ai_answer(self, user_text, ollama_url, model):
         self.history.append({"role": "user", "content": user_text})
         payload = {
-            "model": DEFAULT_MODEL,
-            "instructions": SYSTEM_PROMPT,
-            "tools": [{"type": "web_search"}],
-            "input": self.history[-20:],
-            "store": False,
+            "model": model,
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + self.history[-20:],
+            "stream": False,
+            "options": {"temperature": 0.7},
         }
-        result = http_json("https://api.openai.com/v1/responses",
-                           token=api_key, payload=payload, timeout=90)
-        answer_parts = []
-        citations = []
-        for item in result.get("output", []):
-            if item.get("type") == "message":
-                for part in item.get("content", []):
-                    if part.get("type") in ("output_text", "text") and part.get("text"):
-                        answer_parts.append(part["text"])
-                    for annotation in part.get("annotations", []):
-                        if annotation.get("type") == "url_citation":
-                            url = annotation.get("url")
-                            title = annotation.get("title") or url
-                            if url and url not in [entry[1] for entry in citations]:
-                                citations.append((title, url))
-        answer = "\n".join(answer_parts).strip() or "Nie otrzymałem tekstowej odpowiedzi."
-        if citations:
-            answer += "\n\nŹródła:\n" + "\n".join(
-                f"- {title}: {url}" for title, url in citations[:8]
-            )
+        result = http_json(ollama_url + "/api/chat", payload=payload, timeout=180)
+        answer = result.get("message", {}).get("content", "").strip()
+        if not answer:
+            raise RuntimeError("Ollama zwróciła pustą odpowiedź.")
         self.history.append({"role": "assistant", "content": answer})
         return answer
 
@@ -293,52 +280,24 @@ class L1Desktop(tk.Tk):
             return
         if not text or self.busy:
             return
-        key = self.api_key.get().strip()
-        if not key:
-            messagebox.showwarning("Brak klucza API", "Wpisz własny klucz API OpenAI w ustawieniach.")
-            return
+        model = self.model.get().strip() or DEFAULT_MODEL
+        ollama_url = self.ollama_url.get().strip().rstrip("/")
         self.prompt.set("")
         self._append("TY", text)
         self.busy = True
         self.send_button.configure(state="disabled")
         self._append("L1-AI", "Analizuję pytanie…", "meta")
-        threading.Thread(target=self._ask_ai, args=(text, key), daemon=True).start()
+        threading.Thread(target=self._ask_ai, args=(text, ollama_url, model), daemon=True).start()
 
-    def _ask_ai(self, user_text, api_key):
+    def _ask_ai(self, user_text, ollama_url, model):
         try:
-            self.history.append({"role": "user", "content": user_text})
-            payload = {
-                "model": DEFAULT_MODEL,
-                "instructions": SYSTEM_PROMPT,
-                "tools": [{"type": "web_search"}],
-                "input": self.history[-20:],
-                "store": False,
-            }
-            result = http_json("https://api.openai.com/v1/responses",
-                               token=api_key, payload=payload, timeout=90)
-            answer_parts = []
-            citations = []
-            for item in result.get("output", []):
-                if item.get("type") == "message":
-                    for part in item.get("content", []):
-                        if part.get("type") in ("output_text", "text") and part.get("text"):
-                            answer_parts.append(part["text"])
-                        for annotation in part.get("annotations", []):
-                            if annotation.get("type") == "url_citation":
-                                url = annotation.get("url")
-                                title = annotation.get("title") or url
-                                if url and url not in [entry[1] for entry in citations]:
-                                    citations.append((title, url))
-            answer = "\n".join(answer_parts).strip() or "Nie otrzymałem tekstowej odpowiedzi."
-            if citations:
-                answer += "\n\nŹródła:\n" + "\n".join(
-                    f"- {title}: {url}" for title, url in citations[:8]
-                )
-            self.history.append({"role": "assistant", "content": answer})
+            answer = self._get_ai_answer(user_text, ollama_url, model)
             self.after(0, lambda: self._finish_answer(answer))
         except Exception as exc:
             self.history.pop() if self.history and self.history[-1].get("role") == "user" else None
             error_message = str(exc)
+            if "Connection refused" in error_message or "actively refused" in error_message:
+                error_message += "\\nUruchom Ollama i sprawdź, czy model jest pobrany poleceniem: ollama run " + model
             self.after(0, lambda message=error_message: self._finish_error(message))
 
     def _finish_answer(self, answer):
