@@ -13,7 +13,7 @@ Cała aplikacja korzysta z biblioteki standardowej Pythona. Voice używa wbudowa
 
 1. Uruchom aplikację na Windows i kliknij **VOICE**.
 2. Mów normalnie — mikrofon nasłuchuje cały czas.
-3. Gdy skończysz mówić i miną **3 sekundy ciszy**, L1-AI rozpozna wypowiedź, odpowie i odczyta odpowiedź głosem.
+3. Gdy skończysz mówić i miną **3 sekundy ciszy**, L1-AI rozpozna wypowiedź, odpowie i odczyta odpowiedź głosem. Gdy nic nie mówisz, sprawdza mikrofon w krótkich cyklach, więc zatrzymanie voice nie powinno czekać pełnych 12 sekund.
 4. Po odpowiedzi sam wraca do nasłuchiwania. Możesz mówić dalej bez klikania przycisku.
 5. Kliknij **Zatrzymaj voice**, aby zakończyć rozmowę.
 
@@ -39,7 +39,7 @@ python3 l1_ai_desktop.py
 4. Wklej własny klucz API OpenAI do pola „Klucz API OpenAI”.
 5. Kliknij „Zapisz ustawienia” i rozmawiaj z AI.
 
-Program odpytuje lokalny endpoint moda co 3 sekundy. Status pokaże, czy API moda odpowiada i czy postać jest w świecie.
+Program odpytuje lokalny endpoint moda co 3 sekundy i wysyła heartbeat. Status pokaże, czy API moda odpowiada i czy postać jest w świecie; po utracie heartbeat status kontrolera wraca do oczekiwania.
 
 ## Internet i prywatność
 - Model korzysta z narzędzia \`web_search\` w OpenAI Responses API, więc może wyszukiwać aktualne informacje w internecie i podawać źródła.
