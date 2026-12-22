@@ -29,7 +29,7 @@ $engine = New-Object System.Speech.Recognition.SpeechRecognitionEngine
 try {
     $engine.SetInputToDefaultAudioDevice()
     $engine.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar))
-    $engine.InitialSilenceTimeout = [TimeSpan]::FromSeconds(12)
+    $engine.InitialSilenceTimeout = [TimeSpan]::FromSeconds(3)
     $engine.BabbleTimeout = [TimeSpan]::FromSeconds(0)
     $engine.EndSilenceTimeout = [TimeSpan]::FromSeconds(3)
     $engine.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromSeconds(3)
