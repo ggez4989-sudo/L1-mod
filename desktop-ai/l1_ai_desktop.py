@@ -155,6 +155,7 @@ class L1Desktop(tk.Tk):
             def worker():
                 try:
                     data = http_json(base + "/status", token=token, timeout=2)
+                    http_json(base + "/heartbeat", token=token, payload={}, timeout=2)
                     label = "● L1-mod działa" + (" • gracz w świecie" if data.get("in_game") else " • poza światem")
                     color = "#82e6a8"
                 except Exception:
@@ -201,7 +202,9 @@ class L1Desktop(tk.Tk):
                 answer = self._get_ai_answer(transcript, api_key)
                 self.after(0, lambda value=answer: self._append("L1-AI", value))
                 if self.voice_active:
-                    speak_text(answer)
+                    spoken_answer = answer.split("\n\nŹródła:", 1)[0].strip()
+                    if spoken_answer:
+                        speak_text(spoken_answer)
             self.after(0, lambda: self._append("VOICE", "Tryb rozmowy wyłączony.", "meta"))
         except Exception as exc:
             message = str(exc)
