@@ -6,7 +6,7 @@ Osobna aplikacja Windows do rozmowy z lokalnym L1-AI i połączenia z modem Mine
 - Windows 10/11
 - Python 3.10 lub nowszy
 - Ollama dla Windows
-- Model lokalny, domyślnie `qwen2.5:3b`
+- Model lokalny, domyślnie `gemma4:12b` (zapasowy: `qwen2.5:3b`)
 - Uruchomiony Minecraft z modem L1-AI i włączonym lokalnym API
 
 ## Pierwsze uruchomienie lokalnego AI
@@ -14,11 +14,11 @@ Osobna aplikacja Windows do rozmowy z lokalnym L1-AI i połączenia z modem Mine
 1. Zainstaluj Ollama: https://ollama.com/download
 2. Otwórz terminal Windows i wpisz:
    ```bash
-   ollama run qwen2.5:3b
+   ollama run gemma4:12b
    ```
 3. Poczekaj na pobranie modelu. Pierwsze pobranie wymaga internetu.
 4. Uruchom `start_windows.bat` w folderze `desktop-ai`.
-5. W aplikacji ustaw model `qwen2.5:3b` i adres Ollama `http://127.0.0.1:11434`.
+5. W aplikacji ustaw model `gemma4:12b` i adres Ollama `http://127.0.0.1:11434`.
 
 Po pobraniu model działa lokalnie. Rozmowy nie są wysyłane do OpenAI i nie potrzebują klucza API OpenAI. Aplikacja nie ma w tej wersji wbudowanego wyszukiwania internetu.
 
@@ -50,4 +50,4 @@ python l1_ai_desktop.py
 
 ## Wymagania sprzętowe i wydajność
 
-Model `qwen2.5:3b` jest lekkim modelem startowym. Szybkość zależy od pamięci RAM, GPU i ustawień Ollama. Jeśli model nie działa płynnie, zamknij inne wymagające programy.
+Model `gemma4:12b` jest głównym modelem L1-AI; `qwen2.5:3b` pozostaje lżejszą opcją zapasową. Szybkość zależy od pamięci RAM, GPU i ustawień Ollama. Jeśli model nie działa płynnie, zamknij inne wymagające programy.
