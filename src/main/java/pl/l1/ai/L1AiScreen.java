@@ -8,12 +8,13 @@ import net.minecraft.text.Text;
 
 public final class L1AiScreen extends Screen {
     private TextFieldWidget nameField;
+    private TextFieldWidget tokenField;
     private long openedAt;
     private float animationTime;
     private boolean revealToken;
 
     private static final int PANEL_WIDTH = 360;
-    private static final int PANEL_HEIGHT = 310;
+    private static final int PANEL_HEIGHT = 330;
     private static final int CYAN = 0xFF35C9FF;
     private static final int WHITE = 0xFFF2F7FF;
 
@@ -33,6 +34,14 @@ public final class L1AiScreen extends Screen {
         nameField.setText(L1AiConfig.get().companionName);
         addDrawableChild(nameField);
 
+        tokenField = new TextFieldWidget(textRenderer, left + 20, top + 270, 320, 20,
+                Text.literal("Token API"));
+        tokenField.setMaxLength(64);
+        tokenField.setEditable(false);
+        tokenField.setVisible(false);
+        tokenField.setText(L1AiConfig.get().controllerToken);
+        addDrawableChild(tokenField);
+
         addDrawableChild(ButtonWidget.builder(Text.literal("Zapisz ustawienia"), button -> {
             String name = nameField.getText().trim();
             L1AiConfig.get().companionName = name.isEmpty() ? "L1-AI" : name;
@@ -51,9 +60,16 @@ public final class L1AiScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), button -> close())
                 .dimensions(left + 185, top + 140, 155, 22).build());
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("Pokaż / ukryj token API"), button ->
-                revealToken = !revealToken)
-                .dimensions(left + 20, top + 168, 320, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Pokaż / ukryj token API"), button -> {
+            revealToken = !revealToken;
+            tokenField.setText(L1AiConfig.get().controllerToken);
+            tokenField.setVisible(revealToken);
+            if (revealToken) tokenField.setFocused(true);
+        }).dimensions(left + 20, top + 168, 320, 20).build());
+
+        addDrawableChild(ButtonWidget.builder(Text.literal("Kopiuj token"), button ->
+                client.keyboard.setClipboard(L1AiConfig.get().controllerToken))
+                .dimensions(left + 20, top + 296, 155, 20).build());
     }
 
     private float easeOutCubic(float value) {
@@ -139,13 +155,8 @@ public final class L1AiScreen extends Screen {
                 Text.literal("http://127.0.0.1:" + L1AiConfig.get().controllerPort),
                 left + 132, top + 251, withAlpha(0x67DFFF, entrance));
 
-        // The token is hidden by default and shown only after an explicit click.
-        String tokenLabel = revealToken
-                ? "Token: " + L1AiConfig.get().controllerToken
-                : "Token API: ukryty  •  kliknij „Pokaż / ukryj token API”";
-        context.drawTextWithShadow(textRenderer,
-                Text.literal(tokenLabel),
-                left + 20, top + 270, withAlpha(0xFFD580, entrance));
+        context.drawTextWithShadow(textRenderer, Text.literal("Token API"),
+                left + 20, top + 257, withAlpha(0xFFD580, entrance));
 
         super.render(context, mouseX, mouseY, delta);
     }
